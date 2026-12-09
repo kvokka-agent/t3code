@@ -586,6 +586,7 @@ export interface ProviderAdapterV2EnsureThreadInput {
   readonly providerSessionId?: ProviderSessionId;
   readonly existingProviderThread?: OrchestrationV2ProviderThread;
   readonly forceNewNativeThread?: boolean;
+  readonly workflowRun?: OrchestrationV2AppThread["workflowRun"];
 }
 
 export interface ProviderAdapterV2TurnInput {

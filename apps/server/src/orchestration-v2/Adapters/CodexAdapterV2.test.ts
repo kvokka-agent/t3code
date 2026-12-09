@@ -1141,11 +1141,15 @@ describe("CodexAdapterV2 session initialize", () => {
         runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
       });
       return {
-        ensureThread: (threadId: string) =>
+        ensureThread: (
+          threadId: string,
+          workflowRun?: ProviderAdapter.ProviderAdapterV2EnsureThreadInput["workflowRun"],
+        ) =>
           runtime.ensureThread({
             threadId: ThreadId.make(threadId),
             modelSelection: CODEX_TEST_MODEL_SELECTION,
             runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+            workflowRun,
           }),
         initializeRequests: () => initializeRequests,
         runtime,
@@ -1209,6 +1213,49 @@ describe("CodexAdapterV2 session initialize", () => {
         providerThreads.map((providerThread) => providerThread.nativeThreadRef?.nativeId),
         ["concurrent-first", "concurrent-second"],
       );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("names a workflow step's thread as the service of its Codex metrics", () =>
+    Effect.gen(function* () {
+      const session = yield* openReplaySession(
+        makeCodexReplayTranscript({
+          scenario: "workflow-service-name",
+          entries: replayPreamble("workflow-step")
+            .slice(0, 5)
+            .map((entry) =>
+              entry.type === "expect_outbound" && entry.label === "thread/start"
+                ? {
+                    ...entry,
+                    frame: {
+                      id: 2,
+                      method: "thread/start",
+                      params: {
+                        config: CodexAdapterV2.CODEX_THREAD_CONFIG,
+                        serviceName: "review-loop/coder",
+                      },
+                    },
+                  }
+                : entry,
+            ),
+        }),
+      );
+      yield* session.ensureThread("thread-workflow-step", {
+        environmentId: EnvironmentId.make("environment-workflow"),
+        runId: "run-workflow",
+        workflow: "review-loop",
+        step: "coder",
+      });
     }).pipe(
       Effect.scoped,
       Effect.provide(

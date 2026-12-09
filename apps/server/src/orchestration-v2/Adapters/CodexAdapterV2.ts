@@ -8950,6 +8950,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
                       ? "subagent"
                       : "user",
+                    // Codex tags the thread's metrics with it; the `/` survives its tag sanitising
+                    // and keeps the name off the service names Codex reserves.
+                    ...(threadInput.workflowRun === undefined
+                      ? {}
+                      : {
+                          serviceName: `${threadInput.workflowRun.workflow}/${threadInput.workflowRun.step}`,
+                        }),
                   })
                   .pipe(
                     Effect.tap((response) =>
